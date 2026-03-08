@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hi There!</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box; 
+        }
+
+        body {
+            background-color: #121312;
+            
+            font-family: 'Roboto MONO', monospace;
+            min-height: 100vh;
+            min-width: 100vw;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        .container {
+            width: 800px;
+            align-self: flex-start;
+            height: fit-content;
+            max-height: 100vh;
+            overflow: hidden;
+            /* border: 1px solid rgba(129, 167, 129, 0.2); */
+            position: relative
+        }
+
+        .character {
+            color:  #222825; 
+        }
+
+        .character.foreground {
+            color: #81a781;
+        }
+
+        .character.background {
+            color: #81a781;
+        }
+        
+    </style>
+
+</head>
+
+<body>
+    <div class="container" id="container">
+        <!-- JS -->
+    </div>
+
+    <script>
+        const BACKGROUND_FONT_COLORS = ColorsInRange('#222825', '#253e32', 2);
+        const FOREGROUND_FONT_COLORS = ColorsInRange('#9be49b', '#cfe49b', 2);
+        const MAX_BACKGROUND_PRINTERS = 10;
+
+        const row_height = 18; // Высота ряда в пикселях
+
+        // Условные габариты блока:
+        const text_rows_max = 5; 
+        const text_cols_max = 20;
+        
+        let rows_count = 101;
+        let cols_count = 101;
+
+        let matrix_exists = false;
+        let background_printers_count = 0;
+
+        const text_styles = ['foreground', 'background'];
+
+        
+        // Флаг - использовать строки из файла вместо случайных символов
+        let use_file_lines = false;
+
+        const code_lines = [
+            "function SelectRandomLines() {",
+            "    const start_index = RandomInt(1, code_lines.length);",
+            "    const end_index = Math.min(start_index + RandomInt(1, 5), code_lines.length);",
+            "",
+            "    const selected_lines = [];",
+            "    for (let i = start_index; i <= end_index; ++i) {",
+            "        selected_lines.push(code_lines[i]);",
+            "    }",
+            "",
+            "    return selected_lines;",
+            "}",
+            "",
+            "function RandomInt(min, max) {",
+            "    return min + Math.floor(Math.random() * (max - min));",
+            "}",
+            "",
+            "function GetRandomCharacter(min = 32, max = 128) {",
+            "    const code = RandomInt(32, 128);",
+            "    return String.fromCharCode(code);",
+            "}",
+            "",
+            "function RandomString(len, min = 32, max = 128) {",
+            "    let str = '';",
+            "    for (let i = 0; i < len; ++i) {",
+            "        str += GetRandomCharacter(min, max);",
+            "    }",
+            "    return str;",
+            "}",
+            "",
+            "function RandomColor() {",
+            "    const r = Math.floor(Math.random() * 256);",
+            "    const g = Math.floor(Math.random() * 256);",
+            "    const b = Math.floor(Math.random() * 256);",
+            "",
+            "    return `rgb(${r}, ${g}, ${b})`;",
+            "}",
+            "",
+            "function RandomColorInRange(color1, color2, scale = 4) {",
+            "    const rgb1 = typeof color1 === 'string' ? HexToRgb(color1) : color1;",
+            "    const rgb2 = typeof color2 === 'string' ? HexToRgb(color2) : color2;",
+            "",
+            "    const factor = Math.random() * scale;",
+            "    const r = Math.round(rgb1[0] + (rgb2[0] - rgb1[0]) * factor);",
+            "    const g = Math.round(rgb1[1] + (rgb2[1] - rgb1[1]) * factor);",
+            "    const b = Math.round(rgb1[2] + (rgb2[2] - rgb1[2]) * factor);",
+            "",
+            "    return `rgb(${r}, ${g}, ${b})`;",
+            "}",
+            "",
+            "function HexToRgb(hex_str) {",
+            "    const hex_num = parseInt(hex_str.slice(1), 16);",
+            "    return [(hex_num >> 16) & 0xFF, (hex_num >> 8) & 0xFF, hex_num & 0xFF];",
+            "}",
+            "",
+            "function UpdateMatrix() {",
+            "",
+            "    if (matrix_exists) return;",
+            "    matrix_exists = true;",
+            "",
+            "    const container = document.getElementById('container');",
+            "    const client_height = document.documentElement.clientHeight;",
+            "    rows_count = Math.floor(client_height / row_height); ",
+            "",
+            "    container.innerHTML = '';",
+            "    container.style.display = 'grid';",
+            "    container.style.gridTemplateRows = `repeat(${rows_count}, ${row_height}px)`;",
+            "    container.style.gridTemplateColumns = `repeat(${cols_count}, 1fr)`;",
+            "    container.style.gap = '0';",
+            "",
+            "    for (let row = 0; row < rows_count; ++row) {",
+            "        for (let col = 0; col < cols_count; ++col) {",
+            "            const cell = document.createElement('div');",
+            "            cell.className = 'cell';",
+            "",
+            "            const character = document.createElement('div');",
+            "            character.className = 'character';",
+            "            character.textContent = ' '//GetRandomCharacter();",
+            "",
+            "            cell.appendChild(character);",
+            "            container.appendChild(cell);",
+            "        }",
+            "    }",
+            "}",
+            "",
+            "function UpdateCharacters() {",
+            "    const characters = document.querySelectorAll('.character');",
+            "    characters.forEach(char => {",
+            "        char.textContent = GetRandomCharacter();",
+            "    });",
+            "}"
+            ];
+
+        const background = [
+            "####################################################################################################",
+            "####################################################################################################",
+            "####################################################---#############################################",
+            "########################################################- .-########################################",
+            "######################################+-################+++.   +####################################",
+            "##################################--.#######################++-   .#################################",
+            "##############################+...###########+############+.###-##-  .##############################",
+            "############################. .+############++###############+ -#####-  .+##########################",
+            "###########################  .##############.###################  .-.++..  .########################",
+            "##########################+  ##############+.####################+    .-.... -######################",
+            "##########################- +##############+-#####################-   --..  . -+####################",
+            "########################++. +##############--#######################   +-.    ..-###################",
+            "#####################+.-........  .+#######-.-######################+  +-.      .+##################",
+            "###################.--++########+++. .#####+. #######################-  -.        -#################",
+            "#################+.-+###        +###+-.---+- #########################  -#. .       ################",
+            "################---##-            -####+.---.....#####################  .#+          ###############",
+            "###############+-###.           ....-####..####----###################-  -+           -#############",
+            "##############-+##.           .   ....+###+.+####-+#-+#################  -#-      ...  .############",
+            "##############+##          .####--  .   ####-.#####.++####+############ .-+#        -+   ###########",
+            "#############+#+            #######+..   +####.#####-+#########-+######.##+#        .++-  -#########",
+            "##############+. .   - .      +#######-   .####-+####+-##-#######. ####-##++        .-+++.--########",
+            "###########+#+. +.. .###    .-..-#####-  .  -####+####--########### .##+##--       ..---+-##+#######",
+            "##########+#-. #--  .####+.  .-#-+      .     ##########+-##########+ -##+-.         -+#+-.#########",
+            "#########+##--#+#   ..+###+++-. +#+..          .#####################+. #+.         .-----. ########",
+            "########-##-+#+##-     .-+#######--####+         -#####################+.--          .-....#+#######",
+            "########+#+######.   .  -+-.-#########-  -.       -###############-.-+###-.          .    ##########",
+            ".######-########-.  -+.  ###+. .######-.-#  .       -###.....  .###+-.    .              ###########",
+            "#######-+####+#+-. -#-  +####--+.  #### -## .##-.    ..-########-.       ............. .+###########",
+            "########++#+###++..#+  -#+--####-.-  -# ###+ ####.        ......           ..---------+++++#########",
+            "-###############+.#-  -#####-.-#####-   -###- ####                        ..          .   -+########",
+            "################-##- .++#######.        .+###. .                .    .      .              .+#######",
+            "#+##############-###- ++-#########--##+.                       +####.####-.            .... .#######",
+            "-####################- #+ .---++#+-....                  ...-  .                   ..-. .##+--######",
+            "###############+######..###+--      .#####-.---+..      .   .           ..       .... .-####+#+#####",
+            "--#############+####### ########.   #####.      --+####++-  ..++###+--...      .-..-##-----##+######",
+            "-#######################-#######+. -###+  .## -##++######-+       ...  .      .-...-+##++++.##+#####",
+            "#################################..###- .##- -##.--#########-.   .+++..     ..   . -+#++##+.+#######",
+            ".-#######################+######++..+######..##++--#########+....      .        ..   .. -++.########",
+            "-#################################.-. .++-.  ###############+.... .     ...   ....      -++.########",
+            "#+.########################----...-#+--.      +##.  . .. .##-..               .... .    -#-.#####-##",
+            "--###################################.         -..##+  .+   .......       ..  .-.  -+   ##+-. .-+ ##",
+            "#####################################+ ..      .. #+   ..-.  ...           ......   ++  +##+##+-+ +#",
+            "---####################.############.  ######-... ## .++----. ...     ....  ...    ..-      -+..- -#",
+            "++#######################.-+++#+###-  ##########+-+#######+#-    ......             .. .+.  .#. - -#",
+            "###-########################- .+##+. ##############+-  ..-.+#.     --+##-++-         .+++--  +....-#",
+            "+-+###########################+ -#+. ##########--.--++-#+-.--    .-+#.  -#+.--.       ..----...-.-+#",
+            "###############################+.##+  ########...#####+   -.-.  .-##########.--        .--.---..+.##",
+            "+--#############################.####  +#####.+-###### #- +#- .#############...         ..----  #-##",
+            "#-############################## ###+    ..+###.#####.-#-...-+-+#+.########+.        ........  .+###",
+            "###-############################-####..-+#-.-####-#####-. --.+##+-+.-#####-..         .....-  +#####",
+            "#+-############################-+####..------..---+##-.  .+########+####-...   .       .....  ######",
+            "+###############################+..--+++  -..---......... .###########---+##+-...-#+   . ..  +######",
+            "++--###############################.  ... ---#-+-..--.-.-- .####-.--+#########-   -+.   .   -+######",
+            "##+###################################-   ---###-.-----.-..  ..-+################+-+-     .#########",
+            "###++#################################### ---#+##.----..-  ..-+##--++#############+---   .+#########",
+            "+#+###################################### ---####--------. ...####.+-############+---   .-+#########",
+            "#####+################################### .+-##+#---------..-###--+###########+-.      .-###########",
+            "+++-##################################### .+--#++--------......       -+   --   .-++--+#############",
+            "######################################### -#--#++--------......  +#########+-  -###################",
+            "###+-#################################### .#--#+#+--------..... .  +- --+-.-+..-+++################",
+            "######################################### .#--#+#-------.-......  +##########.  .####################",
+            "#####-###################################  #--#+#+----.----......+##########.  .#####################",
+            "+-++#####################################  #--#+++-------......+---#######+   -#####################",
+            "#########################################  #+-+-++----.-.-..--.-..-..####.   #######################",
+            "###+-#################################### .---++++--..---....#####-###--   -########################",
+            "#########################################.               . .#####+##+-.    .########################"
+            ];
+
+
+        function Clamp(val, min, max) {
+            if (val < min) return min;
+            if (val > max) return max;
+            return val;
+        }
+
+        function ColorsInRange(color_a, color_b, count) {
+            if (count < 1) return [color_a];
+            if (count === 1) return [color_a];
+            if (count === 2) return [color_a, color_b];
+
+            const base_a = HexToRgb(color_a);
+            const base_b = HexToRgb(color_b);
+
+            const step_r = (base_b[0] - base_a[0]) / (count - 1);
+            const step_g = (base_b[1] - base_a[1]) / (count - 1);
+            const step_b = (base_b[2] - base_a[2]) / (count - 1);
+
+            const result = [];
+            for (let i = 0; i < count; i++) {
+                result.push(RGBToHex(
+                    Math.round(base_a[0] + step_r * i),
+                    Math.round(base_a[1] + step_g * i),
+                    Math.round(base_a[2] + step_b * i)
+                ));
+            }
+            return result;
+        }
+
+        function RandomLinesRange(arr, count) {
+            const max = arr.length - 1;
+            const start = RandomInt(0, max);
+            const end = Math.min(start + RandomInt(1, count), max);
+            return { start, end };
+        }
+
+        function RandomInt(min, max) {
+            return min + Math.floor(Math.random() * (max - min));
+        }
+
+        function GetRandomCharacter(min = 32, max = 128) {
+            const code = RandomInt(32, 128);
+            return String.fromCharCode(code);
+        }
+
+        function RandomString(len, min = 32, max = 128) {
+            let str = '';
+            for (let i = 0; i < len; ++i) {
+                str += GetRandomCharacter(min, max);
+            }
+            return str;
+        }
+
+        function RandomColor() {
+            const r = Math.floor(Math.random() * 256);
+            const g = Math.floor(Math.random() * 256);
+            const b = Math.floor(Math.random() * 256);
+
+            return `rgb(${r}, ${g}, ${b})`;
+        }    
+
+        function RandomColorInRange(color1, color2, scale = 4) {
+            const rgb1 = typeof color1 === 'string' ? HexToRgb(color1) : color1;
+            const rgb2 = typeof color2 === 'string' ? HexToRgb(color2) : color2;
+
+            const factor = Math.random() * scale;
+            const r = Math.round(rgb1[0] + (rgb2[0] - rgb1[0]) * factor);
+            const g = Math.round(rgb1[1] + (rgb2[1] - rgb1[1]) * factor);
+            const b = Math.round(rgb1[2] + (rgb2[2] - rgb1[2]) * factor);
+
+            return `rgb(${r}, ${g}, ${b})`;
+        }
+
+        function RandomValueInArr(arr) {
+            let i = RandomInt(0, arr.length);
+            return arr[i];
+        }
+
+        function HexToRgb(hex_str) {
+            const hex_num = parseInt(hex_str.slice(1), 16);
+            return [(hex_num >> 16) & 0xFF, (hex_num >> 8) & 0xFF, hex_num & 0xFF];
+        }
+
+        function RGBToHex(r, g, b) {
+            const to_hex = (num) => num.toString(16).padStart(2, '0');
+            return '#' + to_hex(r) + to_hex(g) + to_hex(b);
+        }
+    
+
+        // Инициализация матрицы
+        function CreateMatrix() {
+            if (matrix_exists) return;
+
+            const container = document.getElementById('container');
+            const client_height = document.documentElement.clientHeight;
+            rows_count = Math.floor(client_height / row_height); 
+
+            const text = background.slice(0, rows_count).join('\n');
+
+            container.innerHTML = '';
+            container.style.display = 'grid';
+            container.style.gridTemplateRows = `repeat(${rows_count}, ${row_height}px)`;
+            container.style.gridTemplateColumns = `repeat(${cols_count}, 1fr)`;
+            container.style.gap = '0';
+
+            for (let row = 0; row < rows_count; ++row) {
+                for (let col = 0; col < cols_count; ++col) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    const character = document.createElement('div');
+                    character.className = 'character';
+                    character.textContent = text[row * cols_count + col];//'#';
+                    cell.appendChild(character);
+                    container.appendChild(cell);
+                }
+            }
+            matrix_exists = true;
+        }
+
+        // Печать в указанной позиции
+        function PrintText(text, row, col, color, delay = 200, start_delay = 0, style = 'background') {
+            //if (col >= 0) return;
+            //console.log(col);
+
+            ++background_printers_count;
+            //const rgb = typeof color === 'string' ? HexToRgb(color) : color;
+            //console.log(`Печать: "${text}" в позиции (${row}, ${col}) с задержкой ${delay} мс`);
+
+            const all_сharacters = document.querySelectorAll('.character');
+            let current_row = row;
+            let current_col = col;
+            const start_col = col; // Сохраняем начальную колонку
+
+            let char_index = 0;
+
+            // Функция для печати одного символа
+            function PrintNextChar() {
+                if (char_index >= text.length) return;
+
+                const char = text[char_index];
+
+                // Обработка специальных символов
+                if (char === '\n') {
+                    current_col = start_col;
+                    ++current_row;
+                } else if (char === '\r') {
+                    current_col = start_col;
+                } else if (char === '\t') {
+                    current_col += 4;
+                } else {
+                    // Проверка выхода за границы матрицы
+                    //if (current_row >= 0 && current_col >= 0 && current_row < rows_count && current_col < cols_count) {
+
+                        const index = current_row * cols_count + current_col;
+                        if (index >=0 && index < all_сharacters.length) {
+                            
+                            if (all_сharacters[index].classList.contains('foreground') && style == 'background') {
+                            } else {
+
+                                all_сharacters[index].textContent = char;
+                                all_сharacters[index].classList.remove('foreground', 'background');
+                                if (style === 'eraser') {
+                                    all_сharacters[index].classList.add('background');
+                                } else {
+                                    all_сharacters[index].classList.add(style);
+                                }
+                                all_сharacters[index].style.color = color;
+                            }
+                            ++current_col;
+                        }
+                    //}
+                }
+                ++char_index;
+
+                // Планируем следующий символ с задержкой
+                setTimeout(PrintNextChar, delay);
+            }
+
+            // Запускаем печать первого символа
+            setTimeout(PrintNextChar, start_delay);
+            --background_printers_count;
+        }
+
+        // Постоянное обновление фона
+        function MatrixBackgroundPrinter() {
+            const range = RandomLinesRange(code_lines, text_rows_max);            
+            const text = code_lines.slice(range.start, range.end).join('\n');
+
+            const row = RandomInt(0, rows_count);
+            const col = RandomInt(-text_cols_max, cols_count - text_cols_max);
+            const color = RandomValueInArr(BACKGROUND_FONT_COLORS);
+            const delay = RandomInt(200, 250);
+            const start_delay = 0;
+            
+            PrintText(text, row, col, color, delay, start_delay);
+
+            if (background_printers_count > MAX_BACKGROUND_PRINTERS) return;
+            setTimeout(MatrixBackgroundPrinter, RandomInt(10, 100));
+        }
+
+        // Сценарий привествия 
+        function HiThere() {
+            const s1 = 50;
+            const s2 = 10;
+            const c1 = RandomValueInArr(FOREGROUND_FONT_COLORS);
+            const c2 = RandomValueInArr(FOREGROUND_FONT_COLORS);
+            PrintText("Hi There!", 10, 10, c1, s1, 1000, 'foreground');
+            PrintText("My name is OLeg.", 11, 10, c1, s1, 2000, 'foreground');
+            PrintText("I`m developer", 13, 10, c1, s1, 3000, 'foreground');
+            PrintText(" and designer.", 13, 23, c1, s1, 4000, 'foreground');
+            
+            PrintText("I love ART.", 17, 10, c1, s1, 6000, 'foreground');
+            PrintText("I love CODE.", 18, 10, c1, s1, 7000, 'foreground');
+            
+            PrintText("This is my portfolio page.", 22, 10, c1, s1, 9000, 'foreground');
+
+            PrintText("Feel free to contact me if you have any questions or comments.", 25, 10, c1, s1, 11000, 'foreground');
+            
+            PrintText("Telegram: @tlg_oleg", 26, 10, c1, s1, 16000, 'foreground');
+            PrintText("Github:", 27, 10, c1, s2, 17000, 'foreground');
+            PrintText("https://github.com/bequietsoft", 27, 19, c2, s2, 18000, 'foreground');
+        }
+
+        // Инициализация при загрузке страницы
+        document.addEventListener('DOMContentLoaded', function() {
+            CreateMatrix();
+            MatrixBackgroundPrinter();
+            HiThere();
+        });
+
+    </script>
+
+</body>
+</html>
